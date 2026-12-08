@@ -1,7 +1,12 @@
 import type { RequestHandler } from "express";
 import * as postsService from "../services/posts.service.ts";
 import { BadRequestError } from "../types/errors.ts";
-import type { PostListQuery, PostSort } from "../types/posts.ts";
+import type {
+  CreatePostInput,
+  PostListQuery,
+  PostSort,
+  UpdatePostInput,
+} from "../types/posts.ts";
 import { parseId } from "./parse-id.ts";
 
 type PostsHandler = RequestHandler<Record<string, string>, unknown, unknown>;
@@ -131,4 +136,30 @@ export const listPosts: PostsHandler = async (request, response) => {
 export const getPost: PostsHandler = async (request, response) => {
   const id = parseId(request.params.id);
   response.status(200).json(await postsService.getPost(id));
+};
+
+export const validatePostId: PostsHandler = (request, _response, next) => {
+  try {
+    parseId(request.params.id);
+    next();
+  } catch (error: unknown) {
+    next(error);
+  }
+};
+
+export const createPost: PostsHandler = async (request, response) => {
+  const input = request.body as CreatePostInput;
+  response.status(201).json(await postsService.createPost(input));
+};
+
+export const updatePost: PostsHandler = async (request, response) => {
+  const id = parseId(request.params.id);
+  const input = request.body as UpdatePostInput;
+  response.status(200).json(await postsService.updatePost(id, input));
+};
+
+export const deletePost: PostsHandler = async (request, response) => {
+  const id = parseId(request.params.id);
+  await postsService.removePost(id);
+  response.status(204).end();
 };

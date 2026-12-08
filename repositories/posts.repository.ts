@@ -1,6 +1,12 @@
 import type { QueryResultRow } from "pg";
 import { pool } from "../db/pool.ts";
-import type { Post, PostListQuery, PostSort } from "../types/posts.ts";
+import type {
+  CreatePostInput,
+  Post,
+  PostListQuery,
+  PostSort,
+  UpdatePostInput,
+} from "../types/posts.ts";
 
 type PostRow = {
   id: number;
@@ -94,4 +100,68 @@ export async function findPostById(id: number): Promise<Post | null> {
   );
   const row = result.rows[0];
   return row === undefined ? null : toPost(row);
+}
+
+export async function insertPost(input: CreatePostInput): Promise<Post> {
+  const result = await pool.query<PostRow>(
+    `WITH inserted AS (
+       INSERT INTO posts (title, body, author_id)
+       VALUES ($1, $2, $3)
+       RETURNING id, title, body, author_id, created_at
+     )
+     SELECT inserted.id,
+            inserted.title,
+            inserted.body,
+            inserted.author_id,
+            users.display_name,
+            0::bigint AS comments_count,
+            inserted.created_at
+     FROM inserted
+     JOIN users ON users.id = inserted.author_id`,
+    [input.title, input.body, input.authorId],
+  );
+  return toPost(result.rows[0]);
+}
+
+export async function updatePost(
+  id: number,
+  input: UpdatePostInput,
+): Promise<Post | null> {
+  const result = await pool.query<PostRow>(
+    `WITH updated AS (
+       UPDATE posts
+       SET title = COALESCE($2, title),
+           body = COALESCE($3, body)
+       WHERE id = $1::bigint
+       RETURNING id, title, body, author_id, created_at
+     )
+     SELECT updated.id,
+            updated.title,
+            updated.body,
+            updated.author_id,
+            users.display_name,
+            COUNT(comments.id) AS comments_count,
+            updated.created_at
+     FROM updated
+     JOIN users ON users.id = updated.author_id
+     LEFT JOIN comments ON comments.post_id = updated.id
+     GROUP BY updated.id,
+              updated.title,
+              updated.body,
+              updated.author_id,
+              updated.created_at,
+              users.id`,
+    [id, input.title ?? null, input.body ?? null],
+  );
+  const row = result.rows[0];
+  return row === undefined ? null : toPost(row);
+}
+
+export async function deletePost(id: number): Promise<boolean> {
+  const result = await pool.query(
+    `DELETE FROM posts
+     WHERE id = $1::bigint`,
+    [id],
+  );
+  return result.rowCount !== null && result.rowCount > 0;
 }

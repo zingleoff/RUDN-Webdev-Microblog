@@ -21,3 +21,14 @@ export type PostListQuery = {
   limit: number;
   offset: number | null;
 };
+
+export type CreatePostInput = {
+  title: string;
+  body: string;
+  authorId: number;
+};
+
+export type UpdatePostInput = {
+  title?: string;
+  body?: string;
+};
