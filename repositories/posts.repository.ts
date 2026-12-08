@@ -18,6 +18,10 @@ type PostRow = {
   created_at: Date;
 } & QueryResultRow;
 
+type PostExistsRow = {
+  exists: boolean;
+} & QueryResultRow;
+
 type RepositoryPostListQuery = Omit<PostListQuery, "offset"> & {
   offset: number;
 };
@@ -100,6 +104,18 @@ export async function findPostById(id: number): Promise<Post | null> {
   );
   const row = result.rows[0];
   return row === undefined ? null : toPost(row);
+}
+
+export async function postExists(id: number): Promise<boolean> {
+  const result = await pool.query<PostExistsRow>(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM posts
+       WHERE id = $1::bigint
+     ) AS exists`,
+    [id],
+  );
+  return result.rows[0].exists;
 }
 
 export async function insertPost(input: CreatePostInput): Promise<Post> {

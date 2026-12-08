@@ -32,6 +32,12 @@ export async function getPost(id: number): Promise<Post> {
   return post;
 }
 
+export async function requirePost(id: number): Promise<void> {
+  if (!(await postsRepository.postExists(id))) {
+    throw new NotFoundError("Post not found");
+  }
+}
+
 export async function createPost(input: CreatePostInput): Promise<Post> {
   await usersService.requireAuthor(input.authorId);
   return postsRepository.insertPost(input);
